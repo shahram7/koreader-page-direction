@@ -1,0 +1,48 @@
+name: Release KOReader plugin
+
+on:
+  push:
+    tags:
+      - "*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing git tag to publish (for example: v1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      PLUGIN_NAME: bookpagedirection.koplugin
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+
+      - name: Build plugin zip
+        run: |
+          set -euo pipefail
+          mkdir -p "build/${PLUGIN_NAME}"
+          git archive --format=tar HEAD -- . ':(exclude).github' | tar -x -C "build/${PLUGIN_NAME}"
+          (cd build && zip -r "../${PLUGIN_NAME}.zip" "${PLUGIN_NAME}")
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          files: ${{ env.PLUGIN_NAME }}.zip
+          fail_on_unmatched_files: true
+          body: |
+            **Download `${{ env.PLUGIN_NAME }}.zip` below.**
+
+            Extract it into KOReader's `plugins` directory and restart KOReader.
+
+            GitHub's automatically generated **Source code (zip)** archive is not the installable plugin package: its top-level folder is named after the repository and tag. Use the attached `${{ env.PLUGIN_NAME }}.zip` instead.
